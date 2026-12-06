@@ -20,6 +20,10 @@
 #define VX_VARIABLE_DEFROST_SETPOINT 0xA8
 #define VX_VARIABLE_DEFROST_HYSTERESIS 0xB2
 #define VX_VARIABLE_MAX_FAN_SPEED 0xA5
+#define VX_VARIABLE_MOTOR_IN_PERCENT 0xB0 // supply (incoming) fan adjustment, raw byte = %
+#define VX_VARIABLE_MOTOR_OUT_PERCENT 0xB1 // exhaust (outgoing) fan adjustment, raw byte = %
+#define VX_MOTOR_PERCENT_MIN 0
+#define VX_MOTOR_PERCENT_MAX 100
 #define VX_VARIABLE_ALARM_FLAGS 0x6D
 #define VX_CELL_FREEZE_ALARM 0x80 // bit 7 only; bit 6 is CO2 alarm
 #define VX_VARIABLE_FLAGS_06 0x71

@@ -4,14 +4,25 @@
 
 #include "Vallox.h"
 
-// First four are live values; the remaining five are diagnostic settings.
-const byte extraRegisters[EXTRA_REGISTER_COUNT] = {
-  VX_VARIABLE_FAULT_CODE, VX_EXTRA_FUNC_COUNTER,
-  VX_VARIABLE_POST_HEATING_TARGET, VX_VARIABLE_ALARM_FLAGS,
-  VX_VARIABLE_BYPASS_SETPOINT, VX_VARIABLE_PREHEAT_SETPOINT,
-  VX_VARIABLE_DEFROST_SETPOINT, VX_VARIABLE_DEFROST_HYSTERESIS,
-  VX_VARIABLE_MAX_FAN_SPEED
+// Optional registers polled after status init. Add new ones here only.
+const ExtraRegister extraRegisters[] = {
+  // variable                          decode          poll          writable min max
+  {VX_VARIABLE_FAULT_CODE,             DEC_RAW,        POLL_LIVE,    false, 0, 0},
+  {VX_EXTRA_FUNC_COUNTER,              DEC_RAW,        POLL_LIVE,    false, 0, 0},
+  {VX_VARIABLE_POST_HEATING_TARGET,    DEC_NTC,        POLL_LIVE,    false, 0, 0},
+  {VX_VARIABLE_ALARM_FLAGS,            DEC_BIT_FREEZE, POLL_LIVE,    false, 0, 0},
+  {VX_VARIABLE_BYPASS_SETPOINT,        DEC_NTC,        POLL_SETTING, false, 0, 0},
+  {VX_VARIABLE_PREHEAT_SETPOINT,       DEC_NTC,        POLL_SETTING, false, 0, 0},
+  {VX_VARIABLE_DEFROST_SETPOINT,       DEC_NTC,        POLL_SETTING, false, 0, 0},
+  {VX_VARIABLE_DEFROST_HYSTERESIS,     DEC_RAW,        POLL_SETTING, false, 0, 0},
+  {VX_VARIABLE_MAX_FAN_SPEED,          DEC_FAN_SPEED,  POLL_SETTING, false, 0, 0},
+  {VX_VARIABLE_MOTOR_IN_PERCENT,       DEC_RAW,        POLL_SETTING, true,
+   VX_MOTOR_PERCENT_MIN, VX_MOTOR_PERCENT_MAX},
+  {VX_VARIABLE_MOTOR_OUT_PERCENT,      DEC_RAW,        POLL_SETTING, true,
+   VX_MOTOR_PERCENT_MIN, VX_MOTOR_PERCENT_MAX},
 };
+static_assert(sizeof(extraRegisters) / sizeof(extraRegisters[0]) == EXTRA_REGISTER_COUNT,
+              "EXTRA_REGISTER_COUNT must match extraRegisters[]");
 
 // VX fan speed (1-8) conversion table
 const uint8_t vxFanSpeeds[] = {
@@ -57,12 +68,11 @@ const int8_t vxTemps[] = {
 
 // public
 
-Vallox::Vallox() {
-  Vallox(false);
-}
+Vallox::Vallox() : Vallox(false) {}
 
 Vallox::Vallox(boolean debug) {
   isDebug = debug;
+  for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i) extraValues[i] = NOT_SET;
 }
 
 bool Vallox::connect(HardwareSerial *s) {
@@ -149,22 +159,40 @@ void Vallox::loop() {
 }
 
 void Vallox::requestLiveRegisters() {
-  for (byte i = 0; i < 4; ++i) requestVariable(extraRegisters[i]);
+  for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i)
+    if (extraRegisters[i].poll == POLL_LIVE) requestVariable(extraRegisters[i].variable);
 }
 
 void Vallox::requestSettingRegisters() {
-  for (byte i = 4; i < EXTRA_REGISTER_COUNT; ++i) requestVariable(extraRegisters[i]);
+  for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i)
+    if (extraRegisters[i].poll == POLL_SETTING) requestVariable(extraRegisters[i].variable);
 }
 
-int Vallox::getReadOnlyValue(byte variable) {
+int Vallox::getExtraValue(byte variable) {
   if (variable == VX_VARIABLE_STATUS)
     return data.status.lastReceived ? (int)data.is_filter.value : NOT_SET;
   if (variable == VX_VARIABLE_IO_08)
     return data.variable08.lastReceived ? (int)data.is_error.value : NOT_SET;
-  for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i) {
-    if (extraRegisters[i] == variable) return extraValues[i];
+  int i = extraIndex(variable);
+  return i < 0 ? NOT_SET : extraValues[i];
+}
+
+bool Vallox::setExtraValue(byte variable, int value) {
+  int i = extraIndex(variable);
+  // Only raw-encoded registers can be written; others would need an encoder.
+  if (i < 0 || !extraRegisters[i].writable || extraRegisters[i].decode != DEC_RAW) {
+    publishCommandResult("failed", variable, "readonly");
+    return false;
   }
-  return NOT_SET;
+  if (value < extraRegisters[i].min || value > extraRegisters[i].max) {
+    publishCommandResult("failed", variable, "range");
+    return false;
+  }
+  if (extraMisses[i] >= EXTRA_MAX_MISSES) {
+    publishCommandResult("failed", variable, "unsupported");
+    return false;
+  }
+  return scheduleWrite(variable, (byte)value, VX_MSG_MAINBOARDS, WK_EXTRA, value);
 }
 
 // setters — cache and MQTT state update only after the frame is transmitted
@@ -522,6 +550,12 @@ void Vallox::applyWriteCache(const PendingWrite &cmd) {
     case WK_SWITCH_ON:
       switchActivationPending = true;
       break; // wait for flags06; block further activates until then
+    case WK_EXTRA: {
+      int i = extraIndex(cmd.variable);
+      if (i >= 0) extraValues[i] = cmd.decoded;
+      requestVariable(cmd.variable); // read back; settings are otherwise polled every 5 min
+      break;
+    }
     default: break;
   }
   if (cmd.kind != WK_NONE && cmd.kind != WK_SWITCH_ON && statusChangedCallback)
@@ -654,7 +688,7 @@ void Vallox::requestVariable(byte variable) {
 
 int Vallox::extraIndex(byte variable) {
   for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i) {
-    if (extraRegisters[i] == variable) return i;
+    if (extraRegisters[i].variable == variable) return i;
   }
   return -1;
 }
@@ -762,24 +796,17 @@ void Vallox::decodeMessage(const byte message[]) {
       message[2] == VX_MSG_THIS_PANEL && variable == pendingRequest) {
     pendingRequest = 0;
   }
-  for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i) {
-    if (extraRegisters[i] == variable) extraMisses[i] = 0; // answered: supported
-  }
-
-  for (byte i = 0; i < EXTRA_REGISTER_COUNT; ++i) {
-    if (variable != extraRegisters[i]) continue;
+  int extra = extraIndex(variable);
+  if (extra >= 0) {
+    extraMisses[extra] = 0; // answered: supported
     int decoded = value;
-    if (variable == VX_VARIABLE_POST_HEATING_TARGET ||
-        variable == VX_VARIABLE_BYPASS_SETPOINT ||
-        variable == VX_VARIABLE_PREHEAT_SETPOINT ||
-        variable == VX_VARIABLE_DEFROST_SETPOINT) {
-      decoded = ntc2Cel(value);
-    } else if (variable == VX_VARIABLE_MAX_FAN_SPEED) {
-      decoded = hex2FanSpeed(value);
-    } else if (variable == VX_VARIABLE_ALARM_FLAGS) {
-      decoded = (value & VX_CELL_FREEZE_ALARM) != 0;
+    switch (extraRegisters[extra].decode) {
+      case DEC_NTC: decoded = ntc2Cel(value); break;
+      case DEC_FAN_SPEED: decoded = hex2FanSpeed(value); break;
+      case DEC_BIT_FREEZE: decoded = (value & VX_CELL_FREEZE_ALARM) != 0; break;
+      case DEC_RAW: default: break;
     }
-    checkStatusChange(&extraValues[i], decoded);
+    checkStatusChange(&extraValues[extra], decoded);
     return;
   }
 

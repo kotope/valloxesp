@@ -16,7 +16,7 @@
 #define LIVE_QUERY_INTERVAL 60000 // in ms (1 min)
 #define REQUEST_GAP 100 // minimum time between poll frames, in ms
 #define REQUEST_QUEUE_LENGTH 24
-#define EXTRA_REGISTER_COUNT 9
+#define EXTRA_REGISTER_COUNT 11 // must match extraRegisters[] in Vallox.cpp
 #define REQUEST_TIMEOUT 2000 // ms to wait for a poll reply before freeing the slot
 #define STATUS_LOCK_TIMEOUT 5000 // allows one in-flight poll plus the status poll
 #define WRITE_REPLY_WAIT_MS 300 // treat an outstanding poll as blocking writes for this long
@@ -34,7 +34,31 @@ enum WriteKind : byte {
   WK_SERVICE_PERIOD,
   WK_SERVICE_COUNTER,
   WK_STATUS,
-  WK_SWITCH_ON
+  WK_SWITCH_ON,
+  WK_EXTRA // writable extra register; decoded value goes to extraValues
+};
+
+// How an extra register's raw byte is decoded
+enum ExtraDecode : byte {
+  DEC_RAW = 0,     // raw byte as decimal (only kind that can be written)
+  DEC_NTC,         // NTC table, °C
+  DEC_FAN_SPEED,   // fan bitmask, 1-8
+  DEC_BIT_FREEZE   // cell freeze alarm bit only
+};
+
+// How often an extra register is polled
+enum ExtraPoll : byte {
+  POLL_LIVE = 0,   // after init and every LIVE_QUERY_INTERVAL
+  POLL_SETTING     // after init and every QUERY_INTERVAL
+};
+
+struct ExtraRegister {
+  byte variable;
+  ExtraDecode decode;
+  ExtraPoll poll;
+  bool writable;
+  int16_t min; // write range, inclusive (writable registers only)
+  int16_t max;
 };
 
 struct PendingWrite {
@@ -125,8 +149,9 @@ class Vallox {
     int getServicePeriod();
     int getServiceCounter();
     int getHeatingTarget();
-    // Read-only registers; NOT_SET until decoded (also supports A3 b4 / 08 b2).
-    int getReadOnlyValue(byte variable);
+    // Extra registers; NOT_SET until decoded (also supports A3 b4 / 08 b2).
+    int getExtraValue(byte variable);
+    int getReadOnlyValue(byte variable) { return getExtraValue(variable); }
 
     // get data from cache (settings)
     int getSwitchType(); // (0 = fireplace, 1 = boost, NOT_SET = null)
@@ -145,6 +170,10 @@ class Vallox {
     void setHeatingTarget(int temp);
 
     void setSwitchOn(); // Sets boost/fireplace on
+
+    // Writes a writable extra register (e.g. motor percentages). Rejects
+    // read-only, out-of-range and unsupported (backed-off) registers.
+    bool setExtraValue(byte variable, int value);
     
     void setDebug(bool debug);
     boolean isInitOk();
@@ -180,10 +209,7 @@ class Vallox {
     byte receiveCount = 0;
     byte extraMisses[EXTRA_REGISTER_COUNT] = {};
     unsigned long extraBackoffAt[EXTRA_REGISTER_COUNT] = {};
-    int extraValues[EXTRA_REGISTER_COUNT] = {
-      NOT_SET, NOT_SET, NOT_SET, NOT_SET, NOT_SET,
-      NOT_SET, NOT_SET, NOT_SET, NOT_SET
-    };
+    int extraValues[EXTRA_REGISTER_COUNT]; // set to NOT_SET in the constructor
 
     // lock status (prevent sending and overriding different values until we have received the last)
     boolean statusMutex = false;

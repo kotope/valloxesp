@@ -19,7 +19,7 @@
 #define JSON_BUFFER_LENGTH 2048
 #define DEBUG false // default value for debug
 
-#define VALLOXESP_VERSION "1.1.0" // this version
+#define VALLOXESP_VERSION "1.2.0" // this version
 
 // Callbacks
 void mqttCallback(char* topic, byte* payload, unsigned int payloadLength);
@@ -165,6 +165,14 @@ void handleUpdate(byte * payload, unsigned int length) {
     vx.setHeatingTarget(ht);
   }
 
+  // Motor (fan) percentage adjustments, 0-100; range checked in Vallox
+  if (d["motor_in_percent"].is<int>()) {
+    vx.setExtraValue(VX_VARIABLE_MOTOR_IN_PERCENT, d["motor_in_percent"].as<int>());
+  }
+  if (d["motor_out_percent"].is<int>()) {
+    vx.setExtraValue(VX_VARIABLE_MOTOR_OUT_PERCENT, d["motor_out_percent"].as<int>());
+  }
+
   // Activate boost/fireplace
   if (d["activate_switch"].is<bool>() && d["activate_switch"].as<bool>()) {
     vx.setSwitchOn();
@@ -187,10 +195,10 @@ void publishState() {
   root["service_needed"] = vx.isServiceNeeded();
   
   root["summer_mode"] = vx.isSummerMode();
-  if (vx.getReadOnlyValue(VX_VARIABLE_IO_08) != NOT_SET)
-    root["error_relay"] = (bool)vx.getReadOnlyValue(VX_VARIABLE_IO_08);
-  if (vx.getReadOnlyValue(VX_VARIABLE_STATUS) != NOT_SET)
-    root["filter_warning"] = (bool)vx.getReadOnlyValue(VX_VARIABLE_STATUS);
+  if (vx.getExtraValue(VX_VARIABLE_IO_08) != NOT_SET)
+    root["error_relay"] = (bool)vx.getExtraValue(VX_VARIABLE_IO_08);
+  if (vx.getExtraValue(VX_VARIABLE_STATUS) != NOT_SET)
+    root["filter_warning"] = (bool)vx.getExtraValue(VX_VARIABLE_STATUS);
   root["motor_in"] = !vx.isMotorIn();
   root["motor_out"] = !vx.isMotorOut();
   root["front_heating"] = vx.isFrontHeating();
@@ -202,24 +210,25 @@ void publishState() {
   root["service_counter"] = vx.getServiceCounter();
   root["heat_target"] = vx.getHeatingTarget();  
 
-  // Additional read-only registers: omit values not received/decoded yet.
+  // Additional registers: omit values not received/decoded yet.
   const byte registers[] = {
     VX_VARIABLE_FAULT_CODE, VX_EXTRA_FUNC_COUNTER, VX_VARIABLE_POST_HEATING_TARGET,
     VX_VARIABLE_BYPASS_SETPOINT, VX_VARIABLE_PREHEAT_SETPOINT,
     VX_VARIABLE_DEFROST_SETPOINT, VX_VARIABLE_DEFROST_HYSTERESIS,
-    VX_VARIABLE_MAX_FAN_SPEED
+    VX_VARIABLE_MAX_FAN_SPEED, VX_VARIABLE_MOTOR_IN_PERCENT, VX_VARIABLE_MOTOR_OUT_PERCENT
   };
   const char* keys[] = {
     "fault_code", "boost_remaining", "post_heating_target", "bypass_setpoint",
-    "preheat_setpoint", "defrost_setpoint", "defrost_hysteresis_raw", "max_fan_speed"
+    "preheat_setpoint", "defrost_setpoint", "defrost_hysteresis_raw", "max_fan_speed",
+    "motor_in_percent", "motor_out_percent"
   };
   for (size_t i = 0; i < sizeof(registers) / sizeof(registers[0]); ++i) {
-    int value = vx.getReadOnlyValue(registers[i]);
+    int value = vx.getExtraValue(registers[i]);
     if (value != NOT_SET) root[keys[i]] = value;
   }
-  int hysteresis = vx.getReadOnlyValue(VX_VARIABLE_DEFROST_HYSTERESIS);
+  int hysteresis = vx.getExtraValue(VX_VARIABLE_DEFROST_HYSTERESIS);
   if (hysteresis != NOT_SET) root["defrost_hysteresis"] = hysteresis / 3.0;
-  int cellFreeze = vx.getReadOnlyValue(VX_VARIABLE_ALARM_FLAGS);
+  int cellFreeze = vx.getExtraValue(VX_VARIABLE_ALARM_FLAGS);
   if (cellFreeze != NOT_SET) root["cell_freeze_alarm"] = (bool)cellFreeze;
 
   root["switch_active"] = vx.isSwitchActive();

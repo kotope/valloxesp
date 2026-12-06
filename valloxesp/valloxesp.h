@@ -1,14 +1,14 @@
-const char* ota_password = "***";
+const char* ota_password = "KurkoiluaOTA";
 
 // wifi settings
-const char* ssid     = "***";
-const char* password = "***";
+const char* ssid     = "Kurko";
+const char* password = "Kurkoilua2010";
 
 // mqtt server settings
-const char* mqtt_server   = "192.168.1.*";
+const char* mqtt_server   = "192.168.1.142";
 const int mqtt_port       = 1883;
-const char* mqtt_username = "***";
-const char* mqtt_password = "***";
+const char* mqtt_username = "hassbian";
+const char* mqtt_password = "hassistant";
 
 // mqtt client settings
 const char* client_id                   = "vallox"; // Must be unique on the MQTT network
