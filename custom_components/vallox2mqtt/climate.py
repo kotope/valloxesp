@@ -14,8 +14,6 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import (NAME, VERSION, MANUFACTURER)
-
 from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityFeature,
@@ -34,6 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 
 ha_to_me = {HVACMode.HEAT: 'HEAT', HVACMode.FAN_ONLY: 'FAN'}
 me_to_ha = {v: k for k, v in ha_to_me.items()}
+me_to_ha['OFF'] = HVACMode.OFF
 
 def setup_platform(hass, config, add_entities, discovery_info=None):
     """Set up the sensor platform."""
@@ -91,17 +90,17 @@ class ValloxDigitClimate(ClimateEntity):
         return self._vallox2mqtt._name
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement."""
         return UnitOfTemperature.CELSIUS
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         """Return the temperature we try to reach."""
         return self._vallox2mqtt._target_temperature
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self._vallox2mqtt._current_temperature
 
@@ -119,20 +118,30 @@ class ValloxDigitClimate(ClimateEntity):
 
     @property
     def hvac_action(self):
+        if self._vallox2mqtt._hvac_mode == 'OFF':
+            return HVACAction.OFF
         if self._vallox2mqtt._hvac_mode == 'FAN':
             return HVACAction.FAN
         if self._vallox2mqtt._hvac_mode == 'HEAT':
-            return HVACAction.HEATING
+            return HVACAction.HEATING if self._vallox2mqtt._current_status else HVACAction.IDLE
 
     @property
     def available(self):
         """Flag to inform availability"""
-        return True
+        return self._vallox2mqtt._state is not None
 
     @property
     def hvac_mode(self):
         """Return current operation (heat, fan)"""
-        return me_to_ha[self._vallox2mqtt._hvac_mode]
+        return me_to_ha.get(self._vallox2mqtt._hvac_mode)
+
+    @property
+    def min_temp(self):
+        return 10
+
+    @property
+    def max_temp(self):
+        return 27
 
     @property
     def hvac_modes(self):
@@ -141,12 +150,7 @@ class ValloxDigitClimate(ClimateEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": MANUFACTURER
-        }
+        return self._vallox2mqtt.device_info
 
     async def async_set_temperature(self, **kwargs):
         """Set new target temperatures."""

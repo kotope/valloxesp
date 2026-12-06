@@ -9,8 +9,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import (NAME, VERSION, MANUFACTURER)
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +25,15 @@ async def async_setup_entry(hass, entry, async_add_devices):
       ValloxDigitAttributedSensor(hass, entry, "Service Counter", 'service_counter', "Months"),
       ValloxDigitAttributedSensor(hass, entry, "Switch Type", 'switch_type', ""),
       ValloxDigitAttributedSensor(hass, entry, "CO2", 'co2', "ppm", "mdi:molecule-co2"),
+      # Read-only extra registers: disabled by default, mostly diagnostic.
+      ValloxDigitAttributedSensor(hass, entry, "Fault Code", 'fault_code', None, "mdi:alert-circle-outline", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Boost Remaining", 'boost_remaining', UnitOfTime.MINUTES, "mdi:timer-outline", enabled_default=False),
+      ValloxDigitAttributedSensor(hass, entry, "Post Heating Target", 'post_heating_target', UnitOfTemperature.CELSIUS, "mdi:thermometer", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Preheat Setpoint", 'preheat_setpoint', UnitOfTemperature.CELSIUS, "mdi:thermometer", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Defrost Setpoint", 'defrost_setpoint', UnitOfTemperature.CELSIUS, "mdi:snowflake-thermometer", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Defrost Hysteresis", 'defrost_hysteresis', UnitOfTemperature.CELSIUS, "mdi:thermometer-lines", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Defrost Hysteresis Raw", 'defrost_hysteresis_raw', None, "mdi:numeric", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Max Fan Speed", 'max_fan_speed', None, "mdi:fan-chevron-up", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
    ])
 
 class ValloxDigitSensor(Entity):
@@ -43,12 +51,7 @@ class ValloxDigitSensor(Entity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": MANUFACTURER
-        }
+        return self._vallox2mqtt.device_info
 
     async def async_added_to_hass(self) -> None:
         """Handle being added to home assistant."""
@@ -61,8 +64,11 @@ class ValloxDigitSensor(Entity):
         )
 
 class ValloxDigitAttributedSensor(ValloxDigitSensor):
-    def __init__(self, hass, entry, fname, attr_name, unit, icon=None):
+    def __init__(self, hass, entry, fname, attr_name, unit, icon=None,
+                 enabled_default=True, entity_category=None):
         super().__init__(hass, entry)
+        self._attr_entity_registry_enabled_default = enabled_default
+        self._attr_entity_category = entity_category
         self._attr_name = attr_name
         self._fname = fname
         self._unit = unit
@@ -81,7 +87,7 @@ class ValloxDigitAttributedSensor(ValloxDigitSensor):
     @property
     def state(self):
         """Return the state of the sensor."""
-        return self._vallox2mqtt._attrs[self._attr_name]
+        return self._vallox2mqtt._attrs.get(self._attr_name)
 
     @property
     def available(self) -> bool:
