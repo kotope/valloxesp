@@ -188,6 +188,11 @@ class Vallox2mqtt():
         payload = '{"speed":' + self._fan_mode + '}'
         await mqtt.async_publish(self._hass, self._command_topic, payload, self._qos, self._retain)
 
+    async def _publish_setting(self, key, value):
+        """Publish a single setting, e.g. {"motor_in_percent": 90}."""
+        payload = json.dumps({key: value})
+        await mqtt.async_publish(self._hass, self._command_topic, payload, self._qos, self._retain)
+
     async def _publish_switch_on(self):
         """Set fireplace/boost switch on."""
         payload = '{"activate_switch": true}'

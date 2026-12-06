@@ -34,6 +34,7 @@ Contained entities:
 * sensor (disabled by default): boost remaining
 * diagnostic sensors (disabled by default): fault code, post heating target, bypass/preheat/defrost setpoints, defrost hysteresis (+ raw), max fan speed
 * diagnostic binary sensors (disabled by default): cell freeze alarm, filter warning, error relay
+* numbers (disabled by default): motor in percent and motor out percent (0–100 %, requires ValloxESP 1.2.0)
 
 ## Writable extra registers
 
