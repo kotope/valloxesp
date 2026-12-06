@@ -32,7 +32,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
       ValloxDigitAttributedSensor(hass, entry, "Bypass Setpoint", 'bypass_setpoint', UnitOfTemperature.CELSIUS, "mdi:thermometer", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
       ValloxDigitAttributedSensor(hass, entry, "Preheat Setpoint", 'preheat_setpoint', UnitOfTemperature.CELSIUS, "mdi:thermometer", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
       ValloxDigitAttributedSensor(hass, entry, "Defrost Setpoint", 'defrost_setpoint', UnitOfTemperature.CELSIUS, "mdi:snowflake-thermometer", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
-      ValloxDigitAttributedSensor(hass, entry, "Defrost Hysteresis", 'defrost_hysteresis', UnitOfTemperature.KELVIN, "mdi:thermometer-lines", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedSensor(hass, entry, "Defrost Hysteresis", 'defrost_hysteresis', UnitOfTemperature.CELSIUS, "mdi:thermometer-lines", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
       ValloxDigitAttributedSensor(hass, entry, "Defrost Hysteresis Raw", 'defrost_hysteresis_raw', None, "mdi:numeric", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
       ValloxDigitAttributedSensor(hass, entry, "Max Fan Speed", 'max_fan_speed', None, "mdi:fan-chevron-up", enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
    ])
