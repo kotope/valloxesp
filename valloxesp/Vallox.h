@@ -40,8 +40,8 @@ enum WriteKind : byte {
 
 // How an extra register's raw byte is decoded
 enum ExtraDecode : byte {
-  DEC_RAW = 0,     // raw byte as decimal (only kind that can be written)
-  DEC_NTC,         // NTC table, °C
+  DEC_RAW = 0,     // raw byte as decimal (writable)
+  DEC_NTC,         // NTC table, °C (writable)
   DEC_FAN_SPEED,   // fan bitmask, 1-8
   DEC_BIT_FREEZE   // cell freeze alarm bit only
 };

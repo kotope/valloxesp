@@ -32,9 +32,9 @@ Contained entities:
 * binary sensor: summer mode
 * sensor: service counter (how many months until you have to replace your filters)
 * sensor (disabled by default): boost remaining
-* diagnostic sensors (disabled by default): fault code, post heating target, bypass/preheat/defrost setpoints, defrost hysteresis (+ raw), max fan speed
+* diagnostic sensors (disabled by default): fault code, post heating target, preheat/defrost setpoints, defrost hysteresis (+ raw), max fan speed
 * diagnostic binary sensors (disabled by default): cell freeze alarm, filter warning, error relay
-* numbers (disabled by default): motor in percent and motor out percent (0–100 %, requires ValloxESP 1.2.0)
+* numbers (disabled by default): motor in percent and motor out percent (0–100 %), bypass setpoint (0–25 °C); require ValloxESP 1.2.0
 
 ## Writable extra registers
 
@@ -42,9 +42,11 @@ Contained entities:
 |---|---|---|
 | `motor_in_percent` | 0xB0, supply fan adjustment, raw byte = % | 0–100 |
 | `motor_out_percent` | 0xB1, exhaust fan adjustment, raw byte = % | 0–100 |
+| `bypass_setpoint` | 0xAF, cell bypass temperature, NTC table, °C | 0–25 |
 
 Both are published in `vallox/state` (omitted until first response) and can be
-set by publishing to `vallox/set`, e.g. `{"motor_in_percent": 90}`. Values must
+set by publishing to `vallox/set`, e.g. `{"motor_in_percent": 90}` or
+`{"bypass_setpoint": 19}`. Values must
 be integers in range; anything else is rejected with a `failed` command result
 (`range`, `readonly` or `unsupported` if the unit never answered the register).
 After a write the register is polled again to confirm the stored value.
@@ -61,7 +63,6 @@ Zero and false are valid received values.
 | `fault_code` | 0x36, raw decimal |
 | `boost_remaining` | 0x79, raw minutes |
 | `post_heating_target` | 0x57, NTC table, °C |
-| `bypass_setpoint` | 0xAF, NTC table, °C |
 | `preheat_setpoint` | 0xA7, NTC table, °C |
 | `defrost_setpoint` | 0xA8, NTC table, °C |
 | `defrost_hysteresis_raw` | 0xB2, raw decimal |
@@ -92,7 +93,7 @@ registers are probed only once an hour.
 
 State publishing continues to use MQTT `beginPublish` streaming; the 2048-byte
 JSON document accommodates the added fields without depending on PubSubClient's
-packet buffer size. There are no new bus writes or MQTT set commands. The new
+packet buffer size. Apart from the writable registers listed above, they are read-only. The new
 keys are ready to be picked up by MQTT auto-discovery.
 
 RH/CO₂ registers are not periodically polled; existing passive decoding is
