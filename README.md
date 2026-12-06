@@ -35,6 +35,20 @@ Contained entities:
 * diagnostic sensors (disabled by default): fault code, post heating target, bypass/preheat/defrost setpoints, defrost hysteresis (+ raw), max fan speed
 * diagnostic binary sensors (disabled by default): cell freeze alarm, filter warning, error relay
 
+## Writable extra registers
+
+| MQTT key | Register / conversion | Range |
+|---|---|---|
+| `motor_in_percent` | 0xB0, supply fan adjustment, raw byte = % | 0–100 |
+| `motor_out_percent` | 0xB1, exhaust fan adjustment, raw byte = % | 0–100 |
+
+Both are published in `vallox/state` (omitted until first response) and can be
+set by publishing to `vallox/set`, e.g. `{"motor_in_percent": 90}`. Values must
+be integers in range; anything else is rejected with a `failed` command result
+(`range`, `readonly` or `unsupported` if the unit never answered the register).
+After a write the register is polled again to confirm the stored value.
+Very low values may effectively stop the fan.
+
 ## Read-only extra registers
 
 These keys are added to the existing `vallox/state` JSON. Existing keys and
@@ -62,7 +76,7 @@ indicate a current alarm. Use the fault/error flags for current status.
 `heat_target` user setpoint.
 
 After status initialization, 0x36, 0x79, 0x57 and 0x6D are queued immediately
-and about every 60 seconds. The five diagnostic setting registers are queued
+and about every 60 seconds. The diagnostic setting registers and 0xB0/0xB1 are queued
 after initialization and through the existing five-minute `QUERY_INTERVAL` path,
 alongside I/O flags and the service counter. All polling, including startup and
 missing-value retries, shares a single request queue: at most one poll is sent
