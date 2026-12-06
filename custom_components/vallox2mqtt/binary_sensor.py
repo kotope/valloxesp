@@ -15,6 +15,8 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
+from homeassistant.const import EntityCategory
+
 from .const import (NAME, VERSION, MANUFACTURER)
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,7 +30,11 @@ async def async_setup_entry(hass, entry, async_add_devices):
       ValloxDigitAttributedBinarySensor(hass, entry, "Summer Mode", 'summer_mode'),
       ValloxDigitAttributedBinarySensor(hass, entry, "Front Heating", 'front_heating'),
       ValloxDigitAttributedBinarySensor(hass, entry, "Service Needed", 'service_needed', 'problem'),
-      ValloxDigitAttributedBinarySensor(hass, entry, "Post Heating", 'heating')
+      ValloxDigitAttributedBinarySensor(hass, entry, "Post Heating", 'heating'),
+      # Read-only extra registers: diagnostic and disabled by default.
+      ValloxDigitAttributedBinarySensor(hass, entry, "Cell Freeze Alarm", 'cell_freeze_alarm', 'problem', enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedBinarySensor(hass, entry, "Filter Warning", 'filter_warning', 'problem', enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
+      ValloxDigitAttributedBinarySensor(hass, entry, "Error Relay", 'error_relay', 'problem', enabled_default=False, entity_category=EntityCategory.DIAGNOSTIC),
    ])
 
 class ValloxDigitBinarySensor(BinarySensorEntity):
@@ -64,8 +70,11 @@ class ValloxDigitBinarySensor(BinarySensorEntity):
         )
 
 class ValloxDigitAttributedBinarySensor(ValloxDigitBinarySensor):
-    def __init__(self, hass, entry, fname, attr_name, device_class=None):
+    def __init__(self, hass, entry, fname, attr_name, device_class=None,
+                 enabled_default=True, entity_category=None):
         super().__init__(hass, entry)
+        self._attr_entity_registry_enabled_default = enabled_default
+        self._attr_entity_category = entity_category
         self._attr_name = attr_name
         self._fname = fname
         self._device_class = device_class
@@ -83,7 +92,7 @@ class ValloxDigitAttributedBinarySensor(ValloxDigitBinarySensor):
     @property
     def is_on(self):
         """Return true if the binary sensor is on."""
-        return self._vallox2mqtt._attrs[self._attr_name]
+        return self._vallox2mqtt._attrs.get(self._attr_name)
 
     @property
     def available(self) -> bool:

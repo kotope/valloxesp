@@ -31,6 +31,9 @@ Contained entities:
 * binary sensors: motor in/motor out statuses
 * binary sensor: summer mode
 * sensor: service counter (how many months until you have to replace your filters)
+* sensor (disabled by default): boost remaining
+* diagnostic sensors (disabled by default): fault code, post heating target, bypass/preheat/defrost setpoints, defrost hysteresis (+ raw), max fan speed
+* diagnostic binary sensors (disabled by default): cell freeze alarm, filter warning, error relay
 
 ## Read-only extra registers
 
