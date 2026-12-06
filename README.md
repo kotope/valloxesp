@@ -7,6 +7,10 @@ See guide at https://www.creatingsmarthome.com/?p=73
 Thanks for original vallox libary implementation by dirtyha:
 https://github.com/dirtyha/my-esp8266/tree/master/Vallox
 
+## Build requirements
+- ArduinoJson 7.x (firmware 2.0.0 uses `JsonDocument`; ArduinoJson 6 no longer compiles)
+- PubSubClient
+
 ## Tested and verified with:
 - Vallox 096 SE
 - Vallox 110 SE
@@ -34,7 +38,7 @@ Contained entities:
 * sensor (disabled by default): boost remaining
 * diagnostic sensors (disabled by default): fault code, post heating target, preheat/defrost setpoints, defrost hysteresis (+ raw), max fan speed
 * diagnostic binary sensors (disabled by default): cell freeze alarm, filter warning, error relay
-* numbers (disabled by default): motor in percent and motor out percent (0–100 %), bypass setpoint (0–25 °C); require ValloxESP 1.2.0
+* numbers (disabled by default): motor in percent and motor out percent (0–100 %), bypass setpoint (0–25 °C); require ValloxESP 2.0.0
 
 ## Writable extra registers
 
@@ -44,7 +48,7 @@ Contained entities:
 | `motor_out_percent` | 0xB1, exhaust fan adjustment, raw byte = % | 0–100 |
 | `bypass_setpoint` | 0xAF, cell bypass temperature, NTC table, °C | 0–25 |
 
-Both are published in `vallox/state` (omitted until first response) and can be
+All three are published in `vallox/state` (omitted until first response) and can be
 set by publishing to `vallox/set`, e.g. `{"motor_in_percent": 90}` or
 `{"bypass_setpoint": 19}`. Values must
 be integers in range; anything else is rejected with a `failed` command result
@@ -91,9 +95,9 @@ values retry on the existing five-second retry path. Overlapping groups share
 the queue without bursts. After three missed replies, unsupported optional
 registers are probed only once an hour.
 
-State publishing continues to use MQTT `beginPublish` streaming; the 2048-byte
-JSON document accommodates the added fields without depending on PubSubClient's
-packet buffer size. Apart from the writable registers listed above, they are read-only. The new
+State publishing continues to use MQTT `beginPublish` streaming; ArduinoJson 7's
+elastic `JsonDocument` accommodates the added fields without depending on
+PubSubClient's packet buffer size. Apart from the writable registers listed above, they are read-only. The new
 keys are ready to be picked up by MQTT auto-discovery.
 
 RH/CO₂ registers are not periodically polled; existing passive decoding is
@@ -118,6 +122,11 @@ mode in one status write.
 See guide at https://www.creatingsmarthome.com/?p=105
 
 ## Breaking changes
+### 2.0.0
+- vallox2mqtt requires Home Assistant 2026.11.0 or newer.
+- ValloxESP firmware requires ArduinoJson 7.x to build.
+
+### Earlier
 Configuration is no longer possible by using configurations.yaml. Please use UI configuration from integrations!
 
 If you have old configuration in configurations.yaml, please remove it and make a new configuration through UI.
