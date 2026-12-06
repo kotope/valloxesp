@@ -16,7 +16,6 @@
 #include "valloxesp.h"
 #include "Vallox.h"
 
-#define JSON_BUFFER_LENGTH 2048
 #define DEBUG false // default value for debug
 
 #define VALLOXESP_VERSION "1.2.0" // this version
@@ -121,7 +120,7 @@ void mqttCallback(char* topic, byte * payload, unsigned int length) {
 }
 
 void handleUpdate(byte * payload, unsigned int length) {
-  DynamicJsonDocument d(JSON_BUFFER_LENGTH);
+  JsonDocument d;
   DeserializationError error = deserializeJson(d, (const char*)payload, length);
 
   if (error) {
@@ -184,7 +183,7 @@ void handleUpdate(byte * payload, unsigned int length) {
 // State
 void publishState() {
   if (!vx.isInitOk()) return;
-  DynamicJsonDocument root(JSON_BUFFER_LENGTH);
+  JsonDocument root;
 
   // Mode
   root["mode"] = !vx.isOn() ? "OFF" : (vx.isHeatingMode() ? "HEAT" : "FAN");
@@ -250,7 +249,7 @@ void publishState() {
 }
 
 void publishTemperatures() {
-  DynamicJsonDocument root(JSON_BUFFER_LENGTH);
+  JsonDocument root;
 
   // Omit temperatures that have not been read yet (no -999 placeholders).
   if (vx.getOutsideTemp() != NOT_SET) root["temp_outside"] = vx.getOutsideTemp();
@@ -289,7 +288,7 @@ void temperatureChanged() {
 void debugPrint(String message) {
   if (message.startsWith("CMD_RESULT ")) {
     // Always publish command outcomes (sent / failed) for HA/logging.
-    DynamicJsonDocument root(192);
+    JsonDocument root;
     root["message"] = message;
     String out; serializeJson(root, out);
     client.beginPublish(vallox_command_result_topic, out.length(), false);
@@ -311,8 +310,7 @@ void packetDebug(byte* packet, unsigned int length, char* packetDirection) {
       message += String(packet[idx], HEX) + " ";
     }
 
-    const size_t bufferSize = JSON_OBJECT_SIZE(6);
-    DynamicJsonDocument root(bufferSize);
+    JsonDocument root;
 
     root[packetDirection] = message;
 
