@@ -11,7 +11,8 @@ const ExtraRegister extraRegisters[] = {
   {VX_EXTRA_FUNC_COUNTER,              DEC_RAW,        POLL_LIVE,    false, 0, 0},
   {VX_VARIABLE_POST_HEATING_TARGET,    DEC_NTC,        POLL_LIVE,    false, 0, 0},
   {VX_VARIABLE_ALARM_FLAGS,            DEC_BIT_FREEZE, POLL_LIVE,    false, 0, 0},
-  {VX_VARIABLE_BYPASS_SETPOINT,        DEC_NTC,        POLL_SETTING, false, 0, 0},
+  {VX_VARIABLE_BYPASS_SETPOINT,        DEC_NTC,        POLL_SETTING, true,
+   VX_BYPASS_SETPOINT_MIN, VX_BYPASS_SETPOINT_MAX},
   {VX_VARIABLE_PREHEAT_SETPOINT,       DEC_NTC,        POLL_SETTING, false, 0, 0},
   {VX_VARIABLE_DEFROST_SETPOINT,       DEC_NTC,        POLL_SETTING, false, 0, 0},
   {VX_VARIABLE_DEFROST_HYSTERESIS,     DEC_RAW,        POLL_SETTING, false, 0, 0},
@@ -179,8 +180,9 @@ int Vallox::getExtraValue(byte variable) {
 
 bool Vallox::setExtraValue(byte variable, int value) {
   int i = extraIndex(variable);
-  // Only raw-encoded registers can be written; others would need an encoder.
-  if (i < 0 || !extraRegisters[i].writable || extraRegisters[i].decode != DEC_RAW) {
+  // Only registers with an encoder below can be written.
+  if (i < 0 || !extraRegisters[i].writable ||
+      (extraRegisters[i].decode != DEC_RAW && extraRegisters[i].decode != DEC_NTC)) {
     publishCommandResult("failed", variable, "readonly");
     return false;
   }
@@ -192,7 +194,12 @@ bool Vallox::setExtraValue(byte variable, int value) {
     publishCommandResult("failed", variable, "unsupported");
     return false;
   }
-  return scheduleWrite(variable, (byte)value, VX_MSG_MAINBOARDS, WK_EXTRA, value);
+  byte raw = extraRegisters[i].decode == DEC_NTC ? cel2Ntc(value) : (byte)value;
+  if (extraRegisters[i].decode == DEC_NTC && ntc2Cel(raw) != value) {
+    publishCommandResult("failed", variable, "range"); // no NTC code for this °C
+    return false;
+  }
+  return scheduleWrite(variable, raw, VX_MSG_MAINBOARDS, WK_EXTRA, value);
 }
 
 // setters — cache and MQTT state update only after the frame is transmitted

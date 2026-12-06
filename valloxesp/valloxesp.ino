@@ -165,12 +165,14 @@ void handleUpdate(byte * payload, unsigned int length) {
     vx.setHeatingTarget(ht);
   }
 
-  // Motor (fan) percentage adjustments, 0-100; range checked in Vallox
-  if (d["motor_in_percent"].is<int>()) {
-    vx.setExtraValue(VX_VARIABLE_MOTOR_IN_PERCENT, d["motor_in_percent"].as<int>());
-  }
-  if (d["motor_out_percent"].is<int>()) {
-    vx.setExtraValue(VX_VARIABLE_MOTOR_OUT_PERCENT, d["motor_out_percent"].as<int>());
+  // Writable extra registers (integers only); range checked in Vallox
+  const struct { const char* key; byte variable; } writable[] = {
+    {"motor_in_percent", VX_VARIABLE_MOTOR_IN_PERCENT},
+    {"motor_out_percent", VX_VARIABLE_MOTOR_OUT_PERCENT},
+    {"bypass_setpoint", VX_VARIABLE_BYPASS_SETPOINT},
+  };
+  for (const auto &w : writable) {
+    if (d[w.key].is<int>()) vx.setExtraValue(w.variable, d[w.key].as<int>());
   }
 
   // Activate boost/fireplace
