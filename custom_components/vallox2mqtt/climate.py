@@ -14,8 +14,6 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import (NAME, VERSION, MANUFACTURER)
-
 from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityFeature,
@@ -152,12 +150,7 @@ class ValloxDigitClimate(ClimateEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": MANUFACTURER
-        }
+        return self._vallox2mqtt.device_info
 
     async def async_set_temperature(self, **kwargs):
         """Set new target temperatures."""

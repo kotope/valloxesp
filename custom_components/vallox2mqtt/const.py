@@ -1,7 +1,7 @@
 DOMAIN = 'vallox2mqtt'
 
 NAME = "Vallox RS485 Ventilation"
-VERSION = "0.0.1"
+MODEL = "ValloxESP"
 MANUFACTURER = "Vallox"
 
 # Platforms

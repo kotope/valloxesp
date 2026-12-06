@@ -9,7 +9,6 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import (NAME, VERSION, MANUFACTURER)
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,12 +52,7 @@ class ValloxDigitSensor(Entity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": MANUFACTURER
-        }
+        return self._vallox2mqtt.device_info
 
     async def async_added_to_hass(self) -> None:
         """Handle being added to home assistant."""

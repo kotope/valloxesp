@@ -10,7 +10,6 @@ import logging
 import voluptuous as vol
 import json
 
-from .const import (NAME, VERSION, MANUFACTURER)
 from . import DOMAIN, SIGNAL_STATE_UPDATED
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
@@ -70,12 +69,7 @@ class ValloxDigitSwitch(SwitchEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": MANUFACTURER
-        }
+        return self._vallox2mqtt.device_info
 
     async def async_turn_on(self, **kwargs):
         """Turn on switch."""

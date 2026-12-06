@@ -6,7 +6,8 @@ import asyncio
 
 from homeassistant.components.mqtt.const import CONF_STATE_TOPIC, CONF_COMMAND_TOPIC
 from homeassistant.const import CONF_NAME
-from .const import DOMAIN, PLATFORMS
+from homeassistant.helpers import device_registry as dr
+from .const import DOMAIN, PLATFORMS, NAME, MODEL, MANUFACTURER
 import homeassistant.components.mqtt as mqtt
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
@@ -24,7 +25,7 @@ async def async_setup_entry(hass, entry):
     config = entry.data
     _LOGGER.debug(f"config = {config}")
 
-    hass.data[DOMAIN][entry.entry_id] = Vallox2mqtt(hass, config)
+    hass.data[DOMAIN][entry.entry_id] = Vallox2mqtt(hass, entry)
     await hass.data[DOMAIN][entry.entry_id]._subscribe_topics()
 
     # setup platforms
@@ -59,9 +60,12 @@ async def async_reload_entry(hass, entry) -> bool:
 
 class Vallox2mqtt():
     """Vallox2mqtt coordinator"""
-    def __init__(self, hass, config):
+    def __init__(self, hass, entry):
+        config = entry.data
         self._name = config.get(CONF_NAME,'')
         self._hass = hass
+        self._entry_id = entry.entry_id
+        self._sw_version = None # ValloxESP firmware version from the state topic
 
         # MQTT stuff
         self._state_topic = config.get(CONF_STATE_TOPIC,'')
@@ -125,12 +129,40 @@ class Vallox2mqtt():
                 self._attrs.pop(key, None)
             self._topic_keys[topic] = set(parsed)
             self._attrs.update(parsed)
+            if topic == self._state_topic:
+                self._update_sw_version(parsed.get('valloxesp_sw_version'))
             async_dispatcher_send(self._hass, SIGNAL_STATE_UPDATED)
 
         for topic in (self._state_topic, self._temp_state_topic):
             self._subscriptions.append(
                 await mqtt.async_subscribe(self._hass, topic, message_received, self._qos)
             )
+
+    @property
+    def device_info(self):
+        """Device info shared by all entities of this config entry."""
+        info = {
+            "identifiers": {(DOMAIN, self._entry_id)},
+            "name": NAME,
+            "model": MODEL,
+            "manufacturer": MANUFACTURER,
+        }
+        if self._sw_version is not None:
+            info["sw_version"] = self._sw_version
+        return info
+
+    def _update_sw_version(self, version):
+        """Show the firmware version reported over MQTT in the device info."""
+        if not isinstance(version, str) or not version or version == self._sw_version:
+            return
+        self._sw_version = version
+        # The registry entry exists once the first entity is added; until then
+        # entities pick the version up from device_info when they register.
+        registry = dr.async_get(self._hass)
+        identifier = (DOMAIN, self._entry_id)
+        for device in dr.async_entries_for_config_entry(registry, self._entry_id):
+            if identifier in device.identifiers:
+                registry.async_update_device(device.id, sw_version=version)
 
     async def _publish_temperature(self):
         """Set new target temperature."""

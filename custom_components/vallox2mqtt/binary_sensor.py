@@ -17,7 +17,6 @@ from homeassistant.helpers.dispatcher import (
 
 from homeassistant.const import EntityCategory
 
-from .const import (NAME, VERSION, MANUFACTURER)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,12 +51,7 @@ class ValloxDigitBinarySensor(BinarySensorEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._config_entry.entry_id)},
-            "name": NAME,
-            "model": VERSION,
-            "manufacturer": MANUFACTURER
-        }
+        return self._vallox2mqtt.device_info
 
     async def async_added_to_hass(self):
         """Handle being added to home assistant."""
