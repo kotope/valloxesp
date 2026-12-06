@@ -62,6 +62,12 @@ These keys are added to the existing `vallox/state` JSON. Existing keys and
 payloads are unchanged. A key is omitted until its first valid response.
 Zero and false are valid received values.
 
+**Note:** Not all registers are available on every Vallox machine. Depending on
+the model and its installed options, a register may never be answered (the key
+is then omitted) or it may return a value that has no real meaning on that unit.
+For example, a Vallox 121 SE without front heating does not report a proper
+`defrost_setpoint`. Only enable the entities that make sense for your machine.
+
 | MQTT key | Register / conversion |
 |---|---|
 | `fault_code` | 0x36, raw decimal |
