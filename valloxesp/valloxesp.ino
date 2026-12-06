@@ -18,7 +18,7 @@
 
 #define DEBUG false // default value for debug
 
-#define VALLOXESP_VERSION "1.2.0" // this version
+#define VALLOXESP_VERSION "2.0.0" // this version
 
 // Callbacks
 void mqttCallback(char* topic, byte* payload, unsigned int payloadLength);
