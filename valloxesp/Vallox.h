@@ -22,6 +22,8 @@
 #define WRITE_REPLY_WAIT_MS 300 // treat an outstanding poll as blocking writes for this long
 #define WRITE_HOLD_MS 2500 // max wait for bus idle before failing a queued write
 #define WRITE_QUEUE_LENGTH 6
+#define SWITCH_CONFIRM_TIMEOUT 5000 // ms to wait for a flags06 read before or after activation
+#define SWITCH_CHECK_INTERVAL 1000 // ms between flags06 reads while waiting
 #define EXTRA_MAX_MISSES 3 // consecutive unanswered polls before backing off
 #define EXTRA_BACKOFF_INTERVAL 3600000UL // probe unanswered registers hourly
 
@@ -214,7 +216,10 @@ class Vallox {
     // lock status (prevent sending and overriding different values until we have received the last)
     boolean statusMutex = false;
     boolean statusAwaitingConfirm = false;
-    boolean switchActivationPending = false;
+    boolean switchActivationPending = false; // transmitted, waiting for flags06 to show active
+    boolean switchCheckPending = false; // command waiting for a flags06 read before transmitting
+    unsigned long switchWaitAt = 0; // start of either wait
+    unsigned long switchCheckedAt = 0;
 
     // lock program variable (prevent sending and overriding different values until we have received the last)
     boolean programMutex = false;
@@ -296,6 +301,9 @@ class Vallox {
     void publishCommandResult(const char *result, byte variable, const char *reason);
     boolean isBusBusy();
     void processWriteQueue();
+    void processSwitchActivation();
+    void startSwitchWait();
+    void clearSwitchActivation();
   
     // requests
     void sendStatusReq();
