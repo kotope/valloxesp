@@ -898,9 +898,10 @@ void Vallox::decodeMessage(const byte message[]) {
     data.fan_speed.lastReceived = now ? now : 1;
     checkStatusChange(&(data.fan_speed.value), hex2FanSpeed(value));
   } else if (variable == VX_VARIABLE_DEFAULT_FAN_SPEED) {
-    if (hex2FanSpeed(value) == NOT_SET) return;
+    int dfs = hex2FanSpeed(value);
+    if (dfs == NOT_SET) dfs = 0; // some units report 0x00
     data.default_fan_speed.lastReceived = now ? now : 1;
-    checkStatusChange(&(data.default_fan_speed.value), hex2FanSpeed(value));
+    checkStatusChange(&(data.default_fan_speed.value), dfs);
   } else if (variable == VX_VARIABLE_STATUS) {
     decodeStatus(value);
   } else if (variable == VX_VARIABLE_IO_08) {
